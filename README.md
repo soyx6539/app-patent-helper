@@ -3,6 +3,9 @@
 앱(소프트웨어) 아이디어를 **특허 출원 서류**로 정리해 주는 웹 애플리케이션입니다.
 아이디어 입력 → 선행기술 검색 전략·차별점 분석 → 한국 특허청 양식의 명세서·청구항 초안 생성까지 한 화면에서 처리합니다.
 
+- **바로 쓰기 (GitHub Pages)**: <https://soyx6539.github.io/app-patent-helper/>
+- 저장소: <https://github.com/soyx6539/app-patent-helper> (공개 저장소, `gh-pages` 브랜치에서 배포 중)
+
 > ⚠️ AI가 만든 초안은 참고 자료입니다. 출원 전 변리사 검토를 권합니다.
 
 ## 주요 기능
@@ -78,7 +81,7 @@ localStorage 저장·복원, API 키 저장·삭제 등을 자동 확인하고 `
 ### GitHub Pages
 이 저장소에는 `/app-patent-helper/` 기준으로 빌드한 정적 파일이 **`gh-pages` 브랜치**에 들어 있습니다.
 저장소 Settings → Pages → Source: *Deploy from a branch* → Branch: `gh-pages` / `(root)` 로 지정하면
-<https://soyx6539.github.io/app-patent-helper/> 에서 열립니다. (현재 Pages 는 꺼져 있습니다.)
+<https://soyx6539.github.io/app-patent-helper/> 에서 열립니다. (현재 이 설정으로 배포 중)
 
 ```bash
 VITE_BASE_PATH=/app-patent-helper/ npm run build -- --outDir dist-pages
