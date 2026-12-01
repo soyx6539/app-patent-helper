@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-pages
+*.local
+.env
+.env.*
+.DS_Store
+.chrometmp
+t.mjs
+*.log
+tsconfig.tsbuildinfo
