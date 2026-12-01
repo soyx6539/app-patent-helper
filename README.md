@@ -76,14 +76,17 @@ localStorage 저장·복원, API 키 저장·삭제 등을 자동 확인하고 `
 ## 배포
 
 ### GitHub Pages
+이 저장소에는 `/app-patent-helper/` 기준으로 빌드한 정적 파일이 **`gh-pages` 브랜치**에 들어 있습니다.
+저장소 Settings → Pages → Source: *Deploy from a branch* → Branch: `gh-pages` / `(root)` 로 지정하면
+<https://soyx6539.github.io/app-patent-helper/> 에서 열립니다. (현재 Pages 는 꺼져 있습니다.)
+
 ```bash
-VITE_BASE_PATH=/app-patent-helper/ npm run build
-# dist/ 내용을 gh-pages 브랜치에 올리면 됩니다 (이 저장소에 gh-pages 브랜치가 준비되어 있음)
+VITE_BASE_PATH=/app-patent-helper/ npm run build -- --outDir dist-pages
 ```
 
 ### Netlify Drop
 `npm run build` 결과물(`dist/`) 폴더를 <https://app.netlify.com/drop> 에 끌어다 놓으면 바로 배포됩니다.
-(루트 경로 배포이므로 `VITE_BASE_PATH` 없이 빌드한 `dist/` 를 사용하세요.)
+저장소 밖에서 바로 쓰려면 `downloads/특허출원보조도구-정적사이트.zip`(상대경로 빌드, 어느 경로에 올려도 동작)을 사용하세요.
 
 ## 폴더 구조
 
