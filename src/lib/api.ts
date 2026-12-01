@@ -1,4 +1,5 @@
 const ENDPOINT = 'https://api.openai.com/v1/chat/completions'
+const MODELS_ENDPOINT = 'https://api.openai.com/v1/models'
 const TIMEOUT_MS = 120_000
 
 export class ApiError extends Error {
@@ -38,8 +39,7 @@ function friendlyError(status: number, detail: string): string {
   return detail || `요청이 실패했습니다. (HTTP ${status})`
 }
 
-export async function chat(opts: ChatOptions): Promise<string> {
-  const apiKey = opts.apiKey.trim()
+export async function chat(opts: ChatOptions): Promise<string> {  const apiKey = opts.apiKey.trim()
   if (!apiKey) throw new ApiError('API 키가 설정되지 않았습니다.')
 
   const controller = new AbortController()
@@ -69,6 +69,20 @@ export async function chat(opts: ChatOptions): Promise<string> {
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw new ApiError('응답이 너무 오래 걸려 요청을 중단했습니다. 다시 시도해 주세요.')
     }
+    // 브라우저에서는 OpenAI의 오류 응답(4xx)에 CORS 헤더가 없어 '연결 실패'처럼 보입니다.
+    // 모델 목록 API(CORS 허용)로 원인을 구분해 정확한 안내를 돌려줍니다.
+    const probe = await probeKey(apiKey)
+    if (probe.status === 401) {
+      throw new ApiError('API 키가 올바르지 않습니다. [API 설정]에서 키를 다시 확인해 주세요.', 401)
+    }
+    if (probe.status === 403) {
+      throw new ApiError('이 API 키로는 요청할 수 없습니다(권한 또는 지역 제한). [API 설정]에서 다른 키를 사용해 주세요.', 403)
+    }
+    if (probe.ok) {
+      throw new ApiError(
+        'AI 요청이 중단되었습니다. 잠시 후 다시 시도해 주세요. 같은 오류가 반복되면 [프롬프트 복사]로 ChatGPT에서 사용할 수 있습니다.',
+      )
+    }
     throw new ApiError(
       'OpenAI 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고, 사내망·광고 차단 확장 프로그램이 api.openai.com 을 막고 있지 않은지 확인해 주세요.',
     )
@@ -94,9 +108,41 @@ export async function chat(opts: ChatOptions): Promise<string> {
   return content.trim()
 }
 
-/** 연결 테스트: 아주 짧은 요청으로 키·모델·네트워크를 함께 확인합니다. */
+/** 키의 유효성만 따로 확인합니다. /v1/models 는 오류 응답에도 CORS 헤더를 주므로 브라우저에서 읽을 수 있습니다. */
+export async function probeKey(apiKey: string): Promise<{ ok: boolean; status: number; message: string }> {
+  const key = apiKey.trim()
+  if (!key) return { ok: false, status: 0, message: 'API 키가 없습니다.' }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 20_000)
+  try {
+    const res = await fetch(MODELS_ENDPOINT, {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: controller.signal,
+    })
+    let message = ''
+    try {
+      const data = (await res.json()) as { error?: { message?: string } }
+      message = data?.error?.message ?? ''
+    } catch {
+      /* 본문 없음 */
+    }
+    return { ok: res.ok, status: res.status, message }
+  } catch {
+    return { ok: false, status: 0, message: '네트워크 오류' }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** 연결 테스트: 키 유효성 → 모델 호출 순서로 확인합니다. */
 export async function testConnection(apiKey: string, model: string): Promise<string> {
   const started = Date.now()
+  const probe = await probeKey(apiKey)
+  if (probe.status === 401) throw new ApiError('키가 올바르지 않습니다(401). 키를 다시 확인해 주세요.', 401)
+  if (probe.status === 403) throw new ApiError('이 키로는 접근할 수 없습니다(403). 다른 키를 사용해 주세요.', 403)
+  if (!probe.ok) {
+    throw new ApiError(`키 확인에 실패했습니다(HTTP ${probe.status || '연결 실패'}). 네트워크를 확인해 주세요.`)
+  }
   await chat({
     apiKey,
     model,
