@@ -14,6 +14,21 @@ mkdirSync(SHOTS, { recursive: true })
 const results = []
 const errors = []
 const warnings = []
+const toTop = async (p) => {
+  await p.evaluate(() => window.scrollTo(0, 0))
+  await p.waitForTimeout(200)
+}
+const shotFull = async (p, file) => {
+  await p.evaluate(() => window.scrollTo(0, 0))
+  // 고정(sticky) 요소는 전체 페이지 캡처에서 중복되어 찍히므로 캡처 중에만 static 으로 바꿉니다.
+  const style = await p.addStyleTag({
+    content: '.sticky{position:static !important} *{animation:none !important; transition:none !important}',
+  })
+  await p.waitForTimeout(250)
+  await p.screenshot({ path: file, fullPage: true })
+  await p.evaluate((el) => el.remove(), style)
+  await p.waitForTimeout(120)
+}
 const settle = async (p) => {
   const toast = p.locator('[role="status"]').first()
   await toast.waitFor({ state: 'visible', timeout: 2000 }).catch(() => {})
@@ -87,7 +102,7 @@ try {
   await page.goto(BASE, { waitUntil: 'networkidle' })
   log('초기 렌더링 — 제목 노출', await page.getByText('어플 특허 출원 보조도구').first().isVisible())
   log('빈 상태 환영 화면', await page.getByRole('button', { name: '새 프로젝트 시작' }).isVisible())
-  await page.screenshot({ path: path.join(SHOTS, '01-welcome-desktop.png'), fullPage: true })
+  await shotFull(page, path.join(SHOTS, '01-welcome-desktop.png'))
 
   // --- 예시 불러오기 ---
   await page.getByRole('button', { name: '예시로 먼저 둘러보기' }).click()
@@ -104,7 +119,7 @@ try {
     'flow steps',
   )
   await settle(page)
-  await page.screenshot({ path: path.join(SHOTS, '02-step1-desktop.png'), fullPage: true })
+  await shotFull(page, path.join(SHOTS, '02-step1-desktop.png'))
 
   // --- STEP 2 ---
   await page.locator('nav[aria-label="진행 단계"] button').nth(1).click()
@@ -113,7 +128,8 @@ try {
   const keywordChips = await page.locator('button.chip').count()
   log('STEP 2 — 키워드 칩 렌더링', keywordChips >= 8, `chips=${keywordChips}`)
   log('STEP 2 — IPC 카드 표시', await page.getByText('G06Q 40/06').first().isVisible())
-  await page.screenshot({ path: path.join(SHOTS, '03-step2-desktop.png'), fullPage: true })
+  await toTop(page)
+  await shotFull(page, path.join(SHOTS, '03-step2-desktop.png'))
 
   // --- 분석 결과 ---
   log('STEP 2 — 구성요소 대비표', await page.getByText('구성요소 대비표').first().isVisible())
@@ -125,7 +141,8 @@ try {
 
   // overview.png (전체 페이지, 2단계 분석 화면)
   await settle(page)
-  await page.screenshot({ path: path.join(SHOTS, 'overview.png'), fullPage: true })
+  await toTop(page)
+  await shotFull(page, path.join(SHOTS, 'overview.png'))
 
   // --- STEP 3 ---
   await page.locator('nav[aria-label="진행 단계"] button').nth(2).click()
@@ -135,7 +152,8 @@ try {
   const sections = ['【발명의 명칭】', '【기술분야】', '【배경기술】', '【도면의 간단한 설명】', '【청구항】', '【요약서】']
   log('STEP 3 — 10개 항목 렌더링', sections.every((s) => specText.includes(s)), sections.join(' '))
   log('STEP 3 — 표 렌더링(가중치)', (await page.locator('.md-body table').count()) > 0)
-  await page.screenshot({ path: path.join(SHOTS, '05-step3-spec-desktop.png'), fullPage: true })
+  await toTop(page)
+  await shotFull(page, path.join(SHOTS, '05-step3-spec-desktop.png'))
 
   // --- 내보내기 (.md / .doc) ---
   const mdPath = path.join(SHOTS, 'export-test.md')
@@ -163,6 +181,7 @@ try {
 
   // --- 다크 모드 ---
   await page.getByRole('tab', { name: '미리보기' }).click()
+  await settle(page)
   await page.getByRole('button', { name: '다크 모드로 전환' }).click()
   await page.waitForTimeout(300)
   const isDark = await page.evaluate(() => document.documentElement.classList.contains('dark'))
@@ -218,7 +237,8 @@ try {
   const localQuery = await page.locator('pre code').first().innerText()
   log('API 키 없이 기본 검색식 생성', localQuery.includes('AND'), localQuery.slice(0, 80))
   await settle(page)
-  await page.screenshot({ path: path.join(SHOTS, '08-local-strategy-desktop.png'), fullPage: true })
+  await toTop(page)
+  await shotFull(page, path.join(SHOTS, '08-local-strategy-desktop.png'))
 
   // --- 콘솔 오류 ---
   log('콘솔 오류 0건', errors.length === 0, errors.slice(0, 5).join(' | '))
@@ -238,24 +258,26 @@ try {
   mp.on('console', (m) => m.type() === 'error' && mErrors.push(m.text()))
   mp.on('pageerror', (e) => mErrors.push('pageerror: ' + e.message))
   await mp.goto(BASE, { waitUntil: 'networkidle' })
-  await mp.screenshot({ path: path.join(SHOTS, '09-welcome-mobile.png'), fullPage: true })
+  await shotFull(mp, path.join(SHOTS, '09-welcome-mobile.png'))
   await mp.getByRole('button', { name: '예시로 먼저 둘러보기' }).click()
   await mp.waitForSelector('text=STEP 1. 내 앱 아이디어 입력')
   await settle(mp)
-  await mp.screenshot({ path: path.join(SHOTS, '10-step1-mobile.png'), fullPage: true })
+  await shotFull(mp, path.join(SHOTS, '10-step1-mobile.png'))
 
   const overflow1 = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   log('모바일 — STEP 1 가로 넘침 없음', overflow1 <= 1, `overflow=${overflow1}px`)
 
   await mp.locator('nav[aria-label="진행 단계"] button').nth(1).click()
   await mp.waitForSelector('text=KIPRIS 검색식')
-  await mp.screenshot({ path: path.join(SHOTS, '11-step2-mobile.png'), fullPage: true })
+  await toTop(mp)
+  await shotFull(mp, path.join(SHOTS, '11-step2-mobile.png'))
   const overflow2 = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   log('모바일 — STEP 2 가로 넘침 없음', overflow2 <= 1, `overflow=${overflow2}px`)
 
   await mp.locator('nav[aria-label="진행 단계"] button').nth(2).click()
   await mp.waitForSelector('text=【청구항】')
-  await mp.screenshot({ path: path.join(SHOTS, '12-step3-mobile.png'), fullPage: true })
+  await toTop(mp)
+  await shotFull(mp, path.join(SHOTS, '12-step3-mobile.png'))
   const overflow3 = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   log('모바일 — STEP 3 가로 넘침 없음', overflow3 <= 1, `overflow=${overflow3}px`)
 
